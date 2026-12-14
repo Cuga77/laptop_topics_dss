@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>СППР: Подбор рабочего ноутбука (TOPSIS + Парето)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --border: #e2e8f0;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --pareto: #7c3aed;
+      --pareto-soft: #f5f3ff;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      border-bottom: 1px solid #334155;
+    }
+    .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { margin: 3px 0 0; font-size: 12.5px; color: #94a3b8; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .auth-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 6px 12px;
+      border-radius: 10px;
+    }
+    .auth-box label {
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .auth-box select {
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .role-pill {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .role-admin { background: #fef3c7; color: #92400e; }
+    .role-user { background: #dbeafe; color: #1e40af; }
+
+    .swagger-link {
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 12.5px;
+      border: 1px solid #334155;
+      padding: 7px 12px;
+      border-radius: 8px;
+      transition: background 0.15s;
+    }
+    .swagger-link:hover { background: rgba(255, 255, 255, 0.08); }
+
+    /* Navigation Tabs */
+    .tabs-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 13px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tab-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--bg);
+      color: var(--muted);
+    }
+    .tab-btn.active .tab-num {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1380px;
+      margin: 22px auto;
+      padding: 0 20px 40px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .grid-equal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .grid-2, .grid-equal { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .card-subtitle {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    /* KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi-value { font-size: 20px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Forms & Controls */
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="number"], select.input-select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+      width: 100%;
+    }
+    input:focus, select.input-select:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-success { background: var(--success); }
+    .btn-success:hover { background: #047857; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 6px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+    /* Sliders */
+    .slider-row { margin-bottom: 12px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .dir-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+    }
+    .dir-min { background: var(--warning-soft); color: var(--warning); }
+    .dir-max { background: var(--success-soft); color: var(--success); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    /* Presets */
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .preset-btn {
+      font-size: 11.5px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 999px;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .preset-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
+    /* Banners & Badges */
+    .notice {
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .notice-info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e40af; }
+    .notice-warn { background: var(--warning-soft); border-color: #fde68a; color: #92400e; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-rank-1 { background: #dcfce7; color: #166534; }
+    .badge-rank-other { background: #f1f5f9; color: #475569; }
+    .badge-pareto { background: var(--pareto-soft); color: var(--pareto); border: 1px solid #ddd6fe; }
+    .badge-dom { background: #f8fafc; color: #94a3b8; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    tbody tr:hover { background: #f8fafc; }
+
+    .score-bar {
+      width: 90px;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .score-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+    .ideal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .ideal-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--surface-soft);
+      font-size: 12px;
+    }
+    .ideal-box .title { font-weight: 700; margin-bottom: 5px; color: var(--text); }
+
+    .event-list {
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+    .event-item {
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .event-type { font-weight: 700; color: var(--primary); }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+      z-index: 1000;
+      display: none;
+    }
+    .toast.error { background: var(--danger); }
+    .toast.success { background: var(--success); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>СППР: Подбор рабочего ноутбука (TOPSIS + Парето)</h1>
+      <p>7 критериев &bull; Ролевая модель &bull; Предпочтения пользователей &bull; DDD &amp; Event-Driven</p>
+    </div>
+    <div class="header-right">
+      <div class="auth-box">
+        <label for="authSelect">Авторизация:</label>
+        <select id="authSelect" onchange="switchCurrentUser(this.value)"></select>
+        <span id="authRoleBadge" class="role-pill role-user">USER</span>
+      </div>
+      <a class="swagger-link" href="/docs" target="_blank">Swagger API</a>
+    </div>
+  </header>
+
+  <nav class="tabs-bar">
+    <button class="tab-btn active" data-tab="ranking" onclick="switchTab('ranking')">
+      <span class="tab-num">3</span> Ранжирование (TOPSIS + Парето)
+    </button>
+    <button class="tab-btn" data-tab="preferences" onclick="switchTab('preferences')">
+      <span class="tab-num">2</span> Пользователи и предпочтения
+    </button>
+    <button class="tab-btn" data-tab="alternatives" onclick="switchTab('alternatives')">
+      <span class="tab-num">1</span> База альтернатив (CRUD)
+    </button>
+  </nav>
+
+  <main>
+    <!-- ВКЛАДКА 3: РАНЖИРОВАНИЕ (TOPSIS + ПАРЕТО) -->
+    <section id="tab-ranking" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Текущий пользователь</div>
+          <div class="kpi-value" id="kpiUser">—</div>
+          <div class="kpi-sub" id="kpiUserRole">Веса загружены из профиля</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Лидер по TOPSIS</div>
+          <div class="kpi-value" id="kpiLeader">—</div>
+          <div class="kpi-sub" id="kpiLeaderBrand">Нажмите «Отранжировать»</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Близость к идеалу (C*)</div>
+          <div class="kpi-value" id="kpiScore">—</div>
+          <div class="kpi-sub" id="kpiDistances">D+ / D-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Множество Парето</div>
+          <div class="kpi-value" id="kpiPareto">—</div>
+          <div class="kpi-sub" id="kpiCount">Недоминируемые альтернативы</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h2>Активный вектор предпочтений</h2>
+              <button class="btn btn-secondary btn-sm" onclick="loadCurrentUserWeights()">Из профиля</button>
+            </div>
+            <p class="card-subtitle">
+              Используются сохранённые веса авторизованного пользователя. Вы можете временно подстроить их здесь или сохранить во вкладке «Пользователи и предпочтения».
+            </p>
+            <div id="rankSlidersContainer"></div>
+            <div class="btn-row">
+              <button class="btn btn-success" style="flex:1" onclick="runRanking()">Отранжировать список альтернатив</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Фильтры ограничений</h2>
+              <button class="btn btn-secondary btn-sm" onclick="resetFilters()">Сброс</button>
+            </div>
+            <div class="field-grid">
+              <label class="field">Макс. цена (тыс. руб.)
+                <input type="number" id="fMaxPrice" placeholder="напр. 150" min="1" />
+              </label>
+              <label class="field">Мин. RAM (ГБ)
+                <input type="number" id="fMinRam" placeholder="напр. 16" min="1" />
+              </label>
+              <label class="field">Мин. SSD (ГБ)
+                <input type="number" id="fMinSsd" placeholder="напр. 512" min="1" />
+              </label>
+              <label class="field">Макс. вес (кг)
+                <input type="number" id="fMaxWeight" placeholder="напр. 1.4" step="0.1" min="0.1" />
+              </label>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer;">
+              <input type="checkbox" id="fOnlyPareto" onchange="renderRankingFromCache()" />
+              Показать в таблице только Парето-оптимальные модели
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h2>Итоговый рейтинг альтернатив (TOPSIS)</h2>
+              <span id="rankSummaryBadge" class="badge badge-pareto">Парето-фронт выделен</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Модель</th>
+                    <th>Парето</th>
+                    <th>C* (Близость)</th>
+                    <th>D* / D-</th>
+                    <th>Цена</th>
+                    <th>CPU</th>
+                    <th>RAM/SSD</th>
+                    <th>Авт.</th>
+                    <th>Вес</th>
+                    <th>Экран</th>
+                  </tr>
+                </thead>
+                <tbody id="rankingTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Визуализация близости к идеальному решению (C*)</h2>
+            </div>
+            <div id="chartBox"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Идеальное (A*) и анти-идеальное (A-) решения</h2>
+            </div>
+            <div id="idealGrid" class="ideal-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Журнал доменных событий (SQLite)</h2>
+              <button class="btn btn-secondary btn-sm" onclick="loadEvents()">Обновить</button>
+            </div>
+            <div id="eventsBox" class="event-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 2: ПОЛЬЗОВАТЕЛИ И ПРЕДПОЧТЕНИЯ -->
+    <section id="tab-preferences" class="tab-panel">
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-header">
+            <h2>Предпочтения текущего пользователя</h2>
+            <span id="prefUserLabel" class="badge badge-rank-other">—</span>
+          </div>
+          <p class="card-subtitle">
+            Настройте важность каждого из 7 критериев и сохраните вектор весов в базу данных. При переключении пользователя на другого его вектор подтянется автоматически.
+          </p>
+          <div class="presets">
+            <button class="preset-btn" onclick="applyPreset('balanced')">Сбалансированный</button>
+            <button class="preset-btn" onclick="applyPreset('performance')">Макс. мощность</button>
+            <button class="preset-btn" onclick="applyPreset('mobility')">Ультрамобильный</button>
+            <button class="preset-btn" onclick="applyPreset('budget')">Бюджетный</button>
+          </div>
+          <div id="prefSlidersContainer"></div>
+          <div class="btn-row">
+            <button class="btn btn-success" onclick="saveCurrentUserPreferences()">Сохранить предпочтения в профиль</button>
+            <button class="btn btn-secondary" onclick="switchTab('ranking'); runRanking();">Сохранить и перейти к ранжированию</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h2>Таблица пользователей и ролей</h2>
+            </div>
+            <div id="userAdminNotice" class="notice notice-info hidden">
+              Вы вошли с ролью <strong>USER</strong>. Создание, изменение ролей и удаление пользователей доступны только роли <strong>ADMIN</strong> (переключите профиль в шапке).
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Логин</th>
+                    <th>Имя</th>
+                    <th>Роль</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="userFormCard" class="card">
+            <div class="card-header">
+              <h2 id="userFormTitle">Создать пользователя (Администратор)</h2>
+            </div>
+            <form id="userForm" onsubmit="submitUserForm(event)">
+              <input type="hidden" id="uEditId" />
+              <div class="field-grid">
+                <label class="field">Логин (username)
+                  <input type="text" id="uUsername" required placeholder="напр. manager1" />
+                </label>
+                <label class="field">Отображаемое имя
+                  <input type="text" id="uDisplayName" required placeholder="напр. Олег (Менеджер)" />
+                </label>
+              </div>
+              <div class="field-grid" style="margin-top: 10px;">
+                <label class="field">Роль
+                  <select id="uRole" class="input-select">
+                    <option value="user">user (пользователь)</option>
+                    <option value="admin">admin (администратор)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn" id="userSubmitBtn">Создать пользователя</button>
+                <button type="button" class="btn btn-secondary hidden" id="userCancelBtn" onclick="resetUserForm()">Отмена</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 1: БАЗА АЛЬТЕРНАТИВ (CRUD) -->
+    <section id="tab-alternatives" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 id="laptopFormTitle">Добавить альтернативу (ноутбук)</h2>
+          </div>
+          <div id="laptopAdminNotice" class="notice notice-warn hidden">
+            Редактирование базы альтернатив доступно только роли <strong>ADMIN</strong>. Выберите администратора в шапке, чтобы добавлять или удалять модели.
+          </div>
+          <form id="laptopForm" onsubmit="submitLaptopForm(event)">
+            <input type="hidden" id="editLaptopId" />
+            <div class="field-grid">
+              <label class="field">Модель
+                <input type="text" id="lName" required placeholder="ThinkPad X1 Gen 13" />
+              </label>
+              <label class="field">Бренд
+                <input type="text" id="lBrand" required placeholder="Lenovo" />
+              </label>
+              <label class="field">Цена (тыс. руб.)
+                <input type="number" id="lPrice" required step="0.1" min="1" value="130" />
+              </label>
+              <label class="field">CPU (PassMark)
+                <input type="number" id="lCpu" required step="100" min="100" value="13500" />
+              </label>
+              <label class="field">RAM (ГБ)
+                <input type="number" id="lRam" required min="1" value="16" />
+              </label>
+              <label class="field">SSD (ГБ)
+                <input type="number" id="lSsd" required min="64" value="512" />
+              </label>
+              <label class="field">Автономность (ч)
+                <input type="number" id="lBattery" required step="0.5" min="1" value="12" />
+              </label>
+              <label class="field">Вес (кг)
+                <input type="number" id="lWeight" required step="0.01" min="0.3" value="1.25" />
+              </label>
+              <label class="field">Экран (1–10)
+                <input type="number" id="lScreen" required step="0.1" min="1" max="10" value="9.0" />
+              </label>
+              <label class="field">Заметка
+                <input type="text" id="lNotes" placeholder="Краткое описание" />
+              </label>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn" id="laptopSubmitBtn" style="flex:1">Добавить ноутбук</button>
+              <button type="button" class="btn btn-secondary hidden" id="laptopCancelBtn" onclick="resetLaptopForm()">Отмена</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Каталог альтернатив (<span id="catalogCount">0</span>)</h2>
+            <input type="text" id="catalogSearch" placeholder="Поиск по названию или бренду..." style="max-width:260px" oninput="renderCatalogTable()" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Модель</th>
+                  <th>Цена</th>
+                  <th>CPU</th>
+                  <th>RAM/SSD</th>
+                  <th>Авт.</th>
+                  <th>Вес</th>
+                  <th>Экран</th>
+                  <th>Действия</th>
+                </tr>
+              </thead>
+              <tbody id="catalogTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const PRESETS = {
+      balanced: { price: 20, cpu_score: 20, ram_gb: 15, ssd_gb: 10, battery_hours: 15, weight_kg: 10, screen_score: 10 },
+      performance: { price: 10, cpu_score: 35, ram_gb: 25, ssd_gb: 15, battery_hours: 5, weight_kg: 2, screen_score: 8 },
+      mobility: { price: 15, cpu_score: 10, ram_gb: 10, ssd_gb: 5, battery_hours: 30, weight_kg: 25, screen_score: 5 },
+      budget: { price: 45, cpu_score: 15, ram_gb: 12, ssd_gb: 8, battery_hours: 10, weight_kg: 5, screen_score: 5 }
+    };
+
+    let criteria = [];
+    let users = [];
+    let laptops = [];
+    let currentUser = null;
+    let activeWeights = { ...PRESETS.balanced };
+    let weightsDirty = false;
+    let lastRankResponse = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast ' + (type === 'error' ? 'error' : type === 'success' ? 'success' : '');
+      el.style.display = 'block';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (currentUser) {
+        headers['X-User-Id'] = String(currentUser.id);
+      }
+      if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data.detail)
+          ? data.detail.map(d => d.msg || JSON.stringify(d)).join("; ")
+          : (data.detail || `Ошибка HTTP ${res.status}`);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'tab-' + tabName);
+      });
+    }
+
+    function weightsToPercent(weightsObj) {
+      const out = {};
+      for (const c of criteria) {
+        out[c.code] = Math.round((weightsObj[c.code] || 0) * 1000) / 10;
+      }
+      return out;
+    }
+
+    function renderSlidersInto(containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      criteria.forEach(c => {
+        const val = activeWeights[c.code] ?? 10;
+        const row = document.createElement('div');
+        row.className = 'slider-row';
+        row.innerHTML = `
+          <div class="slider-head">
+            <span>
+              <strong>${escapeHtml(c.title)}</strong>
+              <span class="dir-tag ${c.direction === 'min' ? 'dir-min' : 'dir-max'}">
+                ${c.direction === 'min' ? 'min ↓' : 'max ↑'}
+              </span>
+            </span>
+            <span data-wval="${escapeHtml(c.code)}">${val}</span>
+          </div>
+          <input type="range" min="0" max="100" step="0.5" value="${val}" data-wcode="${escapeHtml(c.code)}" />
+        `;
+        row.querySelector('input').addEventListener('input', (e) => {
+          const code = e.target.dataset.wcode;
+          activeWeights[code] = Number(e.target.value);
+          weightsDirty = true;
+          syncAllSliders();
+        });
+        container.appendChild(row);
+      });
+    }
+
+    function syncAllSliders() {
+      document.querySelectorAll('input[data-wcode]').forEach(inp => {
+        const code = inp.dataset.wcode;
+        inp.value = activeWeights[code] ?? 0;
+      });
+      document.querySelectorAll('span[data-wval]').forEach(lbl => {
+        const code = lbl.dataset.wval;
+        lbl.textContent = activeWeights[code] ?? 0;
+      });
+    }
+
+    function applyPreset(name) {
+      activeWeights = { ...PRESETS[name] };
+      weightsDirty = true;
+      syncAllSliders();
+      showToast(`Применён пресет весов: ${name}`);
+    }
+
+    function loadCurrentUserWeights() {
+      if (!currentUser) return;
+      activeWeights = weightsToPercent(currentUser.weights);
+      weightsDirty = false;
+      syncAllSliders();
+      runRanking();
+    }
+
+    function updateRoleUI() {
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const badge = document.getElementById('authRoleBadge');
+      badge.textContent = isAdmin ? 'ADMIN' : 'USER';
+      badge.className = 'role-pill ' + (isAdmin ? 'role-admin' : 'role-user');
+
+      document.getElementById('kpiUser').textContent = currentUser ? currentUser.display_name : '—';
+      document.getElementById('kpiUserRole').textContent = currentUser
+        ? `Логин: ${currentUser.username} (${currentUser.role})`
+        : 'Не авторизован';
+      document.getElementById('prefUserLabel').textContent = currentUser
+        ? `${currentUser.display_name} (${currentUser.role})`
+        : '—';
+
+      document.getElementById('laptopAdminNotice').classList.toggle('hidden', isAdmin);
+      document.getElementById('laptopSubmitBtn').disabled = !isAdmin;
+      document.getElementById('userAdminNotice').classList.toggle('hidden', isAdmin);
+      document.getElementById('userFormCard').classList.toggle('hidden', !isAdmin);
+
+      renderUsersTable();
+      renderCatalogTable();
+    }
+
+    function switchCurrentUser(userId) {
+      const found = users.find(u => u.id === Number(userId));
+      if (!found) return;
+      currentUser = found;
+      document.getElementById('authSelect').value = String(found.id);
+      activeWeights = weightsToPercent(found.weights);
+      weightsDirty = false;
+      syncAllSliders();
+      updateRoleUI();
+      runRanking();
+      showToast(`Вход выполнен: ${found.display_name} (${found.role})`, 'success');
+    }
+
+    async function loadUsers() {
+      users = await apiFetch('/api/users');
+      const select = document.getElementById('authSelect');
+      select.innerHTML = users.map(u => `
+        <option value="${u.id}">${escapeHtml(u.display_name)} [${escapeHtml(u.role)}]</option>
+      `).join('');
+
+      if (!currentUser && users.length) {
+        // По умолчанию входим под обычным пользователем (или первым доступным), чтобы наглядно показать профиль
+        currentUser = users.find(u => u.username === 'ilya') || users[0];
+      } else if (currentUser) {
+        currentUser = users.find(u => u.id === currentUser.id) || users[0];
+      }
+
+      if (currentUser) {
+        select.value = String(currentUser.id);
+        activeWeights = weightsToPercent(currentUser.weights);
+        weightsDirty = false;
+        syncAllSliders();
+      }
+      updateRoleUI();
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTbody');
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      tbody.innerHTML = users.map(u => {
+        const isCurrent = currentUser && currentUser.id === u.id;
+        return `
+          <tr>
+            <td>${u.id}</td>
+            <td><strong>${escapeHtml(u.username)}</strong></td>
+            <td>${escapeHtml(u.display_name)}</td>
+            <td><span class="role-pill ${u.role === 'admin' ? 'role-admin' : 'role-user'}">${escapeHtml(u.role)}</span></td>
+            <td>
+              <button class="btn btn-secondary btn-sm" onclick="switchCurrentUser(${u.id})" ${isCurrent ? 'disabled' : ''}>
+                ${isCurrent ? 'Активен' : 'Войти'}
+              </button>
+              ${isAdmin ? `
+                <button class="btn btn-secondary btn-sm" onclick="startEditUser(${u.id})">Изм.</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})" ${isCurrent ? 'disabled' : ''}>Удалить</button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function startEditUser(id) {
+      const u = users.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('uEditId').value = u.id;
+      document.getElementById('uUsername').value = u.username;
+      document.getElementById('uUsername').disabled = true;
+      document.getElementById('uDisplayName').value = u.display_name;
+      document.getElementById('uRole').value = u.role;
+      document.getElementById('userFormTitle').textContent = `Редактировать пользователя #${u.id}`;
+      document.getElementById('userSubmitBtn').textContent = 'Сохранить';
+      document.getElementById('userCancelBtn').classList.remove('hidden');
+    }
+
+    function resetUserForm() {
+      document.getElementById('userForm').reset();
+      document.getElementById('uEditId').value = '';
+      document.getElementById('uUsername').disabled = false;
+      document.getElementById('userFormTitle').textContent = 'Создать пользователя (Администратор)';
+      document.getElementById('userSubmitBtn').textContent = 'Создать пользователя';
+      document.getElementById('userCancelBtn').classList.add('hidden');
+    }
+
+    async function submitUserForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('uEditId').value;
+      try {
+        if (editId) {
+          await apiFetch(`/api/users/${editId}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              display_name: document.getElementById('uDisplayName').value,
+              role: document.getElementById('uRole').value
+            })
+          });
+          showToast('Пользователь обновлён', 'success');
+        } else {
+          await apiFetch('/api/users', {
+            method: 'POST',
+            body: JSON.stringify({
+              username: document.getElementById('uUsername').value,
+              display_name: document.getElementById('uDisplayName').value,
+              role: document.getElementById('uRole').value
+            })
+          });
+          showToast('Пользователь создан', 'success');
+        }
+        resetUserForm();
+        await loadUsers();
+        await loadEvents();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteUser(id) {
+      try {
+        await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
+        showToast('Пользователь удалён', 'success');
+        await loadUsers();
+        await loadEvents();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function saveCurrentUserPreferences() {
+      if (!currentUser) return;
+      try {
+        const updated = await apiFetch(`/api/users/${currentUser.id}/preferences`, {
+          method: 'PUT',
+          body: JSON.stringify({ weights: activeWeights })
+        });
+        currentUser = updated;
+        users = users.map(u => u.id === updated.id ? updated : u);
+        activeWeights = weightsToPercent(updated.weights);
+        weightsDirty = false;
+        syncAllSliders();
+        showToast(`Предпочтения для ${updated.display_name} сохранены в БД`, 'success');
+        await loadEvents();
+        await runRanking();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function loadLaptops() {
+      laptops = await apiFetch('/api/laptops');
+      document.getElementById('catalogCount').textContent = laptops.length;
+      renderCatalogTable();
+    }
+
+    function renderCatalogTable() {
+      const q = (document.getElementById('catalogSearch').value || '').trim().toLowerCase();
+      const filtered = q
+        ? laptops.filter(l => l.name.toLowerCase().includes(q) || l.brand.toLowerCase().includes(q))
+        : laptops;
+
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const tbody = document.getElementById('catalogTbody');
+      tbody.innerHTML = filtered.map(l => `
+        <tr>
+          <td>${l.id}</td>
+          <td>
+            <strong>${escapeHtml(l.name)}</strong><br/>
+            <span style="font-size:11.5px; color:var(--muted)">${escapeHtml(l.brand)}</span>
+          </td>
+          <td>${l.price} т.р.</td>
+          <td>${l.cpu_score}</td>
+          <td>${l.ram_gb} / ${l.ssd_gb}</td>
+          <td>${l.battery_hours} ч</td>
+          <td>${l.weight_kg} кг</td>
+          <td>${l.screen_score}</td>
+          <td>
+            ${isAdmin ? `
+              <button class="btn btn-secondary btn-sm" onclick="startEditLaptop(${l.id})">Изм.</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteLaptop(${l.id})">Удалить</button>
+            ` : '<span style="font-size:11.5px; color:var(--muted)">Только просмотр</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function startEditLaptop(id) {
+      const l = laptops.find(x => x.id === id);
+      if (!l) return;
+      document.getElementById('editLaptopId').value = l.id;
+      document.getElementById('lName').value = l.name;
+      document.getElementById('lBrand').value = l.brand;
+      document.getElementById('lPrice').value = l.price;
+      document.getElementById('lCpu').value = l.cpu_score;
+      document.getElementById('lRam').value = l.ram_gb;
+      document.getElementById('lSsd').value = l.ssd_gb;
+      document.getElementById('lBattery').value = l.battery_hours;
+      document.getElementById('lWeight').value = l.weight_kg;
+      document.getElementById('lScreen').value = l.screen_score;
+      document.getElementById('lNotes').value = l.notes || '';
+      document.getElementById('laptopFormTitle').textContent = `Редактировать модель #${l.id}`;
+      document.getElementById('laptopSubmitBtn').textContent = 'Сохранить изменения';
+      document.getElementById('laptopCancelBtn').classList.remove('hidden');
+    }
+
+    function resetLaptopForm() {
+      document.getElementById('laptopForm').reset();
+      document.getElementById('editLaptopId').value = '';
+      document.getElementById('laptopFormTitle').textContent = 'Добавить альтернативу (ноутбук)';
+      document.getElementById('laptopSubmitBtn').textContent = 'Добавить ноутбук';
+      document.getElementById('laptopCancelBtn').classList.add('hidden');
+    }
+
+    async function submitLaptopForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editLaptopId').value;
+      const body = {
+        name: document.getElementById('lName').value,
+        brand: document.getElementById('lBrand').value,
+        price: Number(document.getElementById('lPrice').value),
+        cpu_score: Number(document.getElementById('lCpu').value),
+        ram_gb: Number(document.getElementById('lRam').value),
+        ssd_gb: Number(document.getElementById('lSsd').value),
+        battery_hours: Number(document.getElementById('lBattery').value),
+        weight_kg: Number(document.getElementById('lWeight').value),
+        screen_score: Number(document.getElementById('lScreen').value),
+        notes: document.getElementById('lNotes').value
+      };
+      try {
+        if (editId) {
+          await apiFetch(`/api/laptops/${editId}`, { method: 'PUT', body: JSON.stringify(body) });
+          showToast('Альтернатива обновлена', 'success');
+        } else {
+          await apiFetch('/api/laptops', { method: 'POST', body: JSON.stringify(body) });
+          showToast('Альтернатива добавлена', 'success');
+        }
+        resetLaptopForm();
+        await loadLaptops();
+        await runRanking();
+        await loadEvents();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteLaptop(id) {
+      try {
+        await apiFetch(`/api/laptops/${id}`, { method: 'DELETE' });
+        if (document.getElementById('editLaptopId').value === String(id)) {
+          resetLaptopForm();
+        }
+        showToast('Альтернатива удалена', 'success');
+        await loadLaptops();
+        await runRanking();
+        await loadEvents();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function resetFilters() {
+      ['fMaxPrice', 'fMinRam', 'fMinSsd', 'fMaxWeight'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('fOnlyPareto').checked = false;
+      runRanking();
+    }
+
+    async function runRanking() {
+      const payload = {
+        user_id: currentUser ? currentUser.id : null,
+        weights: weightsDirty ? activeWeights : null
+      };
+      const maxPrice = document.getElementById('fMaxPrice').value;
+      const minRam = document.getElementById('fMinRam').value;
+      const minSsd = document.getElementById('fMinSsd').value;
+      const maxWeight = document.getElementById('fMaxWeight').value;
+
+      if (maxPrice) payload.max_price = Number(maxPrice);
+      if (minRam) payload.min_ram_gb = Number(minRam);
+      if (minSsd) payload.min_ssd_gb = Number(minSsd);
+      if (maxWeight) payload.max_weight_kg = Number(maxWeight);
+
+      try {
+        lastRankResponse = await apiFetch('/api/rank', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        renderRankingFromCache();
+        await loadEvents();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderRankingFromCache() {
+      if (!lastRankResponse) return;
+      const allResults = lastRankResponse.results || [];
+      const onlyPareto = document.getElementById('fOnlyPareto').checked;
+      const visibleResults = onlyPareto ? allResults.filter(r => r.is_pareto) : allResults;
+
+      if (allResults.length > 0) {
+        const top = allResults[0];
+        document.getElementById('kpiLeader').textContent = top.laptop.name;
+        document.getElementById('kpiLeaderBrand').textContent = `${top.laptop.brand} • ${top.laptop.price} тыс. руб.`;
+        document.getElementById('kpiScore').textContent = top.closeness.toFixed(4);
+        document.getElementById('kpiDistances').textContent = `D*=${top.distance_ideal.toFixed(4)} / D-=${top.distance_anti_ideal.toFixed(4)}`;
+        document.getElementById('kpiPareto').textContent = `${lastRankResponse.pareto_count} из ${allResults.length}`;
+        document.getElementById('kpiCount').textContent = `Показано в таблице: ${visibleResults.length}`;
+      } else {
+        document.getElementById('kpiLeader').textContent = 'Нет вариантов';
+        document.getElementById('kpiLeaderBrand').textContent = 'Ослабьте фильтры';
+        document.getElementById('kpiScore').textContent = '—';
+        document.getElementById('kpiDistances').textContent = '—';
+        document.getElementById('kpiPareto').textContent = '0';
+        document.getElementById('kpiCount').textContent = 'Выборка пуста';
+      }
+
+      const tbody = document.getElementById('rankingTbody');
+      if (!visibleResults.length) {
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted)">Нет моделей, подходящих под условия.</td></tr>';
+      } else {
+        tbody.innerHTML = visibleResults.map(r => {
+          const pct = Math.round(r.closeness * 100);
+          return `
+            <tr>
+              <td><span class="badge ${r.rank === 1 ? 'badge-rank-1' : 'badge-rank-other'}">#${r.rank}</span></td>
+              <td>
+                <strong>${escapeHtml(r.laptop.name)}</strong><br/>
+                <span style="font-size:11.5px; color:var(--muted)">${escapeHtml(r.laptop.brand)}</span>
+              </td>
+              <td>
+                ${r.is_pareto
+                  ? '<span class="badge badge-pareto">Парето</span>'
+                  : '<span class="badge badge-dom">Домин.</span>'}
+              </td>
+              <td>
+                <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
+                <strong>${r.closeness.toFixed(4)}</strong>
+              </td>
+              <td style="font-size:12px; color:var(--muted)">${r.distance_ideal.toFixed(3)} / ${r.distance_anti_ideal.toFixed(3)}</td>
+              <td>${r.laptop.price} т.р.</td>
+              <td>${r.laptop.cpu_score}</td>
+              <td>${r.laptop.ram_gb} / ${r.laptop.ssd_gb}</td>
+              <td>${r.laptop.battery_hours} ч</td>
+              <td>${r.laptop.weight_kg} кг</td>
+              <td>${r.laptop.screen_score}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      renderChart(visibleResults);
+      renderIdealBoxes(lastRankResponse);
+    }
+
+    function renderChart(results) {
+      const box = document.getElementById('chartBox');
+      if (!results.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:13px">Нет данных для построения графика.</div>';
+        return;
+      }
+      const rowH = 30;
+      const labelW = 240;
+      const barMaxW = 420;
+      const svgW = labelW + barMaxW + 90;
+      const svgH = results.length * rowH + 14;
+
+      const bars = results.map((r, i) => {
+        const y = i * rowH + 8;
+        const w = Math.max(4, Math.round(r.closeness * barMaxW));
+        const fill = r.rank === 1 ? '#059669' : (r.is_pareto ? '#7c3aed' : '#64748b');
+        const shortName = r.laptop.name.length > 30 ? r.laptop.name.slice(0, 29) + '…' : r.laptop.name;
+        return `
+          <text x="${labelW - 10}" y="${y + 15}" text-anchor="end" font-size="12" fill="#1e293b">${escapeHtml(shortName)}</text>
+          <rect x="${labelW}" y="${y + 2}" width="${w}" height="18" rx="4" fill="${fill}" opacity="0.9"></rect>
+          <text x="${labelW + w + 8}" y="${y + 15}" font-size="11.5" font-weight="600" fill="#334155">${r.closeness.toFixed(3)}</text>
+        `;
+      }).join('');
+
+      box.innerHTML = `
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">
+          <span style="color:#059669;font-weight:700">■ Лидер</span> &nbsp;
+          <span style="color:#7c3aed;font-weight:700">■ Парето-оптимальный</span> &nbsp;
+          <span style="color:#64748b;font-weight:700">■ Доминируемый</span>
+        </div>
+        <svg width="100%" viewBox="0 0 ${svgW} ${svgH}" style="max-width:${svgW}px">${bars}</svg>
+      `;
+    }
+
+    function renderIdealBoxes(data) {
+      const grid = document.getElementById('idealGrid');
+      const idealRaw = data.ideal_raw_values || {};
+      const antiRaw = data.anti_ideal_raw_values || {};
+      if (!Object.keys(idealRaw).length) {
+        grid.innerHTML = '';
+        return;
+      }
+      grid.innerHTML = criteria.map(c => `
+        <div class="ideal-box">
+          <div class="title">${escapeHtml(c.title)} (${escapeHtml(c.unit)})</div>
+          <div><span style="color:var(--success);font-weight:600">A*:</span> ${idealRaw[c.code] ?? '—'}</div>
+          <div><span style="color:var(--danger);font-weight:600">A-:</span> ${antiRaw[c.code] ?? '—'}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadEvents() {
+      const items = await apiFetch('/api/events');
+      const el = document.getElementById('eventsBox');
+      if (!items.length) {
+        el.innerHTML = '<div style="color:var(--muted)">Событий пока нет.</div>';
+        return;
+      }
+      el.innerHTML = items.slice(0, 15).map(ev => {
+        let info = '';
+        if (ev.event_type === 'RankingRecalculated') {
+          info = `${escapeHtml(ev.username || '')}: лидер ${escapeHtml(ev.top_laptop_name)} (C*=${ev.top_closeness}, Парето=${ev.pareto_count}/${ev.alternatives_count})`;
+        } else if (ev.event_type === 'UserPreferencesUpdated') {
+          info = `Обновлены веса пользователя ${escapeHtml(ev.username)}`;
+        } else if (ev.name) {
+          info = escapeHtml(ev.name);
+        } else if (ev.username) {
+          info = `${escapeHtml(ev.username)} (${escapeHtml(ev.role || '')})`;
+        } else {
+          info = `id=${ev.laptop_id ?? ev.user_id ?? ''}`;
+        }
+        const timeStr = ev.occurred_at ? new Date(ev.occurred_at).toLocaleTimeString('ru-RU') : '';
+        return `
+          <div class="event-item">
+            <div><span class="event-type">${escapeHtml(ev.event_type)}</span> — ${info}</div>
+            <div style="color:var(--muted);white-space:nowrap">${escapeHtml(timeStr)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function init() {
+      criteria = await apiFetch('/api/criteria');
+      renderSlidersInto('rankSlidersContainer');
+      renderSlidersInto('prefSlidersContainer');
+      await loadUsers();
+      await loadLaptops();
+      await runRanking();
+    }
+
+    init();
+  </script>
+</body>
+</html>
