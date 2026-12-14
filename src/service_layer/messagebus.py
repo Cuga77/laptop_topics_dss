@@ -14,18 +14,21 @@ class MessageBus:
         self.uow = uow
 
     def handle(self, message: Message) -> Any:
-        results = None
-        queue: list[Message] = [message]
-        while queue:
-            current = queue.pop(0)
-            if isinstance(current, commands.Command):
-                results = self._handle_command(current)
-                queue.extend(self.uow.collect_new_events())
-            elif isinstance(current, events.Event):
-                self._handle_event(current)
-                queue.extend(self.uow.collect_new_events())
-            else:
-                raise TypeError(f"Неизвестный тип сообщения: {type(current)}")
+        # Команда и журнал всех порождённых событий фиксируются атомарно.
+        with self.uow:
+            results = None
+            queue: list[Message] = [message]
+            while queue:
+                current = queue.pop(0)
+                if isinstance(current, commands.Command):
+                    results = self._handle_command(current)
+                    queue.extend(self.uow.collect_new_events())
+                elif isinstance(current, events.Event):
+                    self._handle_event(current)
+                    queue.extend(self.uow.collect_new_events())
+                else:
+                    raise TypeError(f"Неизвестный тип сообщения: {type(current)}")
+            self.uow.commit()
         return results
 
     def _handle_command(self, command: commands.Command) -> Any:

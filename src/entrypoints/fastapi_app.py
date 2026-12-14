@@ -102,7 +102,7 @@ class UserOutSchema(BaseModel):
             username=user.username,
             display_name=user.display_name,
             role=user.role,
-            weights={k: round(v, 4) for k, v in user.weights.values.items()},
+            weights=dict(user.weights.values),
         )
 
 
@@ -351,12 +351,15 @@ def create_app(database_url: str = "sqlite:///./laptops.db") -> FastAPI:
         x_user_id: Optional[int] = Header(default=None, alias="X-User-Id"),
     ) -> RankingResponseSchema:
         bus = get_bus()
-        effective_user_id = payload.user_id if payload.user_id is not None else x_user_id
+        if x_user_id is None:
+            raise HTTPException(status_code=401, detail="Выберите профиль.")
+        if payload.user_id is not None and payload.user_id != x_user_id:
+            raise HTTPException(status_code=403, detail="Профиль не совпадает с текущим.")
         try:
             weights, topsis_result, username = bus.handle(
                 commands.CalculateTopsisRanking(
                     weights=payload.weights,
-                    user_id=effective_user_id,
+                    user_id=x_user_id,
                     max_price=payload.max_price,
                     min_ram_gb=payload.min_ram_gb,
                     min_ssd_gb=payload.min_ssd_gb,

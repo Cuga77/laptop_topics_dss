@@ -1,4 +1,7 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from math import isfinite
+from types import MappingProxyType
 from typing import Literal
 
 from src.domain.events import Event, LaptopUpdated, UserPreferencesUpdated, UserUpdated
@@ -33,7 +36,7 @@ CRITERIA_CODES: tuple[str, ...] = tuple(spec.code for spec in CRITERIA_SPECS)
 class CriteriaWeights:
     """Объект-значение: нормированные веса 7 критериев."""
 
-    values: dict[str, float]
+    values: Mapping[str, float]
 
     def __post_init__(self) -> None:
         unknown = set(self.values.keys()) - set(CRITERIA_CODES)
@@ -45,6 +48,8 @@ class CriteriaWeights:
         cleaned: dict[str, float] = {}
         for code in CRITERIA_CODES:
             val = float(self.values.get(code, 0.0))
+            if not isfinite(val):
+                raise ValueError("Вес должен быть конечным числом.")
             if val < 0:
                 raise ValueError(
                     f"Вес критерия '{code}' не может быть отрицательным: {val}"
@@ -52,11 +57,11 @@ class CriteriaWeights:
             cleaned[code] = val
 
         total = sum(cleaned.values())
-        if total <= 0:
-            raise ValueError("Сумма весов критериев должна быть строго больше нуля.")
+        if not isfinite(total) or total <= 0:
+            raise ValueError("Сумма весов критериев должна быть конечной и положительной.")
 
         normalized = {code: cleaned[code] / total for code in CRITERIA_CODES}
-        object.__setattr__(self, "values", normalized)
+        object.__setattr__(self, "values", MappingProxyType(normalized))
 
     @classmethod
     def default(cls) -> "CriteriaWeights":
@@ -105,6 +110,8 @@ class Laptop:
             raise ValueError("Название модели не может быть пустым.")
         if not self.brand:
             raise ValueError("Бренд не может быть пустым.")
+        if not all(map(isfinite, self.criteria_vector())):
+            raise ValueError("Значения критериев должны быть конечными.")
         if self.price <= 0:
             raise ValueError("Цена должна быть положительной.")
         if self.cpu_score <= 0:
@@ -223,6 +230,6 @@ class TopsisResult:
     items: list[TopsisRankedItem]
     ideal_solution: dict[str, float]
     anti_ideal_solution: dict[str, float]
-    ideal_raw_values: dict[str, float]
-    anti_ideal_raw_values: dict[str, float]
+    ideal_raw_values: Mapping[str, float]
+    anti_ideal_raw_values: Mapping[str, float]
     pareto_count: int = 0

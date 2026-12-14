@@ -1,6 +1,6 @@
+import json
 from abc import ABC, abstractmethod
 from datetime import datetime
-import json
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -230,7 +230,7 @@ class SqlAlchemyUserRepository(AbstractUserRepository):
             username=user.username,
             display_name=user.display_name,
             role=user.role,
-            weights_json=json.dumps(user.weights.values, ensure_ascii=False),
+            weights_json=json.dumps(dict(user.weights.values), ensure_ascii=False),
         )
         self.session.add(record)
         self.session.flush()
@@ -257,7 +257,7 @@ class SqlAlchemyUserRepository(AbstractUserRepository):
             raise KeyError(f"Пользователь с id={user.id} не найден.")
         record.display_name = user.display_name
         record.role = user.role
-        record.weights_json = json.dumps(user.weights.values, ensure_ascii=False)
+        record.weights_json = json.dumps(dict(user.weights.values), ensure_ascii=False)
         self.session.flush()
         return user
 

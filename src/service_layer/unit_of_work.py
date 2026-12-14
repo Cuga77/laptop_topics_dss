@@ -43,11 +43,6 @@ class AbstractUnitOfWork(ABC):
             yield self._pending_events.pop(0)
 
     @abstractmethod
-    def spawn(self) -> "AbstractUnitOfWork":
-        """Создаёт изолированный экземпляр UoW для побочных обработчиков событий."""
-        raise NotImplementedError
-
-    @abstractmethod
     def commit(self) -> None:
         raise NotImplementedError
 
@@ -69,11 +64,11 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         return super().__enter__()
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        super().__exit__(exc_type, exc_val, exc_tb)
-        self.session.close()
-
-    def spawn(self) -> "SqlAlchemyUnitOfWork":
-        return SqlAlchemyUnitOfWork(self.session_factory)
+        try:
+            super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            self._pending_events.clear()
+            self.session.close()
 
     def commit(self) -> None:
         self.session.commit()

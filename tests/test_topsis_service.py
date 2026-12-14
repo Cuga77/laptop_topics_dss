@@ -197,7 +197,7 @@ class FastApiV4IntegrationTests(unittest.TestCase):
         )
         self.assertEqual(res_self_del.status_code, 400)
 
-        # Проверяем, что события аудита сохранились в БД через uow.spawn()
+        # Проверяем, что события аудита сохранились в БД в транзакции команды
         events = self.client.get("/api/events").json()
         event_types = {ev["event_type"] for ev in events}
         self.assertIn("LaptopUpdated", event_types)

@@ -60,9 +60,11 @@ def rank_laptops_topsis(
     pareto_mask = compute_pareto_mask(laptops)
 
     # Шаг 1. Векторная нормализация матрицы решений
-    norms = np.sqrt(np.sum(matrix ** 2, axis=0))
+    # Масштабирование предотвращает переполнение при возведении в квадрат.
+    matrix_scaled = matrix / np.max(matrix, axis=0)
+    norms = np.sqrt(np.sum(matrix_scaled ** 2, axis=0))
     norms = np.where(norms == 0, 1.0, norms)
-    norm_matrix = matrix / norms
+    norm_matrix = matrix_scaled / norms
 
     # Шаг 2. Взвешенная нормализованная матрица
     weighted = norm_matrix * w
