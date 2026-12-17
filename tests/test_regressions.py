@@ -26,6 +26,16 @@ def test_preferences_are_immutable():
         weights.values["price"] = 0
 
 
+def test_catalog_assets_are_served(client):
+    page = client.get("/").text
+    for asset in ("style.css", "catalog.js", "app.js"):
+        url = f"/static/{asset}"
+        assert url in page
+        response = client.get(url)
+        assert response.status_code == 200
+        assert response.content
+
+
 @pytest.mark.parametrize("value", ["NaN", "Infinity", 1e308])
 def test_bad_weights_do_not_break_login(client, db_url, value):
     before = client.get("/api/users").json()

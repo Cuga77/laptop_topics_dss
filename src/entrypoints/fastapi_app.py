@@ -3,6 +3,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.adapters.orm import create_session_factory
@@ -162,6 +163,8 @@ def create_app(database_url: str = "sqlite:///./laptops.db") -> FastAPI:
         ),
         version="3.0.0",
     )
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     def get_bus() -> MessageBus:
         return MessageBus(SqlAlchemyUnitOfWork(session_factory))
